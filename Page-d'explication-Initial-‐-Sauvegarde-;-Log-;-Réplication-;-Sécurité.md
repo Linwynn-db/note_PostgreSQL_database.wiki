@@ -87,3 +87,9 @@ Dans les deux cas, les modifications sont transmises en asynchrone (avec un dél
 > * Authentification interne (MD5, SCRAM‑SHA‑256)  
 > * Authentification externe (identd, LDAP, Kerberos…)  
 > * Support natif de SSL  
+
+Le filtrage des connexions se paramètre dans le fichier de configuration pg_hba.conf. Nous pouvons y définir quels utilisateurs (déclarés auprès de PostgreSQL) peuvent se connecter à quelles bases, et depuis quelles adresses IP.  
+
+L’authentification peut se baser sur des mots de passe chiffrés propres à PostgreSQL (md5 ou le plus récent et plus sécurisé scram-sha-256 en version 10), ou se baser sur une méthode externe (auprès de l’OS, ou notamment LDAP ou Kerberos qui couvre aussi Active Directory).  
+
+L’authentification et le chiffrement de la connexion par SSL sont couverts.
