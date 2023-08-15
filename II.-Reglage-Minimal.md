@@ -74,3 +74,67 @@ cas :
 
 ### Configuration de la mémoire partagée :  
 
+fonctionnement : 
+> chaque fois que PostgreSQL a besoin de lire ou d’écrire des données, il les charge d’abord dans son cache interne. Ce cache ne sert qu’à ça : stocker des blocs disques qui sont accessibles à tous les processus PostgreSQL, ce qui permet d’éviter de trop fréquents accès disques car ces accès sont lents. La taille de ce cache dépend d’un paramètre appelé shared_buffers.
+
+> Pour dimensionner shared_buffers sur un serveur dédié à PostgreSQL, la documentation officielle donne 25 % de la mémoire vive totale comme un bon point de départ et déconseille de dépasser 40 %, car le cache du système d’exploitation est aussi utilisé.  
+
+Pour 32 Go, ``shared_buffers = 8GB``  
+nécessite redémarrage de l'instance
+
+> Attention : une valeur élevée de shared_buffers (au‑delà de 8 Go) nécessite de paramétrer finement le système d’exploitation (Huge Pages notamment) et d’autres paramètres comme max_wal_size, et de s’assurer qu’il restera de la mémoire pour le reste des opérations (tri…)  
+
+> Le défaut de 128 Mo n’est donc pas adapté à un serveur sur une machine récente.  
+
+> À cause du coût de la gestion de cette mémoire, surtout avec de nombreux processeurs ou de nombreux clients, une règle conservatrice peut être de ne pas dépasser 8 ou 10 Go, surtout sur les versions les moins récentes de PostgreSQL. Jusqu’en 9.6, sous Windows, il était même conseillé de ne pas dépasser 512 Mo.
+
+### Configuration : mémoire des processus  
+> Les processus de PostgreSQL ont accès à la mémoire partagée, définie principalement par shared_buffers, mais ils ont aussi leur mémoire propre. Cette mémoire n’est utilisable que par le processus l’ayant allouée.  
+
+> Le paramètre le plus important est work_mem, qui définit la taille de la mémoire de travail d’un processus lors d’une requête, principalement lors d’opérations de tri : ORDER BY, certaines jointures, déduplication… Autre paramètre capital, maintenance_work_mem est la mémoire pour les opé‑
+rations de maintenance lourdes : VACUUM, CREATE INDEX, ajouts de clé étrangère…  
+
+> Cette mémoire est rendue immédiatement après la fin de l’ordre concerné.  
+
+``maintenance_work_mem`` 256 Mo à 1 Go machine recentes, monter au dessus est rare mais peut être pertinent pour les très gros index
+
+Pour ``work_mem``, c’est beaucoup plus compliqué.  
+_**Concentration de lecture nécessaire**_  
+
+**Trop bas :**  
+Si work_mem est trop bas, beaucoup d’opérations de tri, y compris nombre de jointures, ne s’effectueront pas en RAM. Par exemple, si une jointure par hachage impose d’utiliser 100 Mo en mémoire, mais que work_mem vaut 10 Mo, PostgreSQL écrira des dizaines de Mo sur disque à chaque appel de la jointure. Si, par contre, le paramètre work_mem vaut 60 Mo, aucune écriture n’aura lieu
+sur disque, ce qui accélérera forcément la requête.  
+
+Trop de fichiers temporaires peuvent ralentir les opérations, voire saturer le disque. Un work_mem
+trop bas peut aussi contraindre le planificateur à choisir des plans d’exécution moins optimaux.
+
+**Trop Haut :**  
+Par contre, si work_mem est trop haut, et que trop de requêtes le consomment simultanément, le danger est de saturer la RAM. Il n’existe en effet pas de limite à la consommation des sessions de PostgreSQL, ni globalement ni par session !  
+Or l’overcommit n’est pas paramétré sous Linux par défaut : la première conséquence de la saturation est l’assèchement du cache système (complémentaire de celui de PostgreSQL), et la dégradation des performances. Puis le système va se mettre à swapper, avec à la clé un ralentissement général et durable. Enfin le noyau, à court de mémoire, peut être amené à tuer un processus de PostgreSQL. Cela mène à l’arrêt de l’instance, ou plus fréquemment à son redémarrage brutal avec coupure de toutes les connexions et requêtes en cours.
+
+Suivant la complexité des requêtes, il est possible qu’un processus utilise plusieurs fois work_mem
+(par exemple si une requête fait une jointure et un tri, ou qu’un nœud est parallélisé). À l’inverse, beaucoup de requêtes ne nécessitent aucune mémoire de travail.  
+
+La valeur de work_mem dépend donc beaucoup de la mémoire disponible, des requêtes et du nombre de connexions actives.  
+
+Si le nombre de requêtes simultanées est important, work_mem devra être faible. Avec peu de requêtes simultanées, work_mem pourra être augmenté sans risque.
+
+Il n’y a pas de formule de calcul miracle. Une première estimation courante, bien que très conservatrice, peut être :  
+``work_mem = mémoire / max_connections``  
+On obtient alors, sur un serveur dédié avec 16 Go de RAM et 200 connexions autorisées :
+``work_mem = 80MB``  
+
+paramétrage plus fin proposer disponible ici : https://thebuild.com/blog/2023/03/13/everything-you-know-about-setting-work_mem-is-wrong/  
+``work_mem = 4 × mémoire libre / max_connections``
+Soit, pour une machine dédiée avec 16 Go de RAM, donc 4 Go de shared buffers, et 200 connections :
+``work_mem = 240MB``  
+
+Dans l’idéal, si l’on a le temps pour une étude, on montera work_mem jusqu’à voir disparaître l’essentiel des fichiers temporaires dans les traces, tout en restant loin de saturer la RAM lors des pics de charge. **[ à faire sur mon banc de test ]**  
+
+hash_mem_multiplier :  
+> À partir de PostgreSQL 13, un paramètre multiplicateur peut s’appliquer à certaines opérations particulières (le hachage, lors de jointures ou agrégations). Nommé `hash_mem_multiplier`, il vaut 1
+par défaut en versions 13 et 14, et 2 à partir de la 15. `hash_mem_multiplier` permet de donner plus de RAM à ces opérations sans augmenter globalement `work_mem`. 
+
+> Il existe d’autres paramètres influant sur les besoins en mémoires, moins importants pour une première approche.
+
+### Configuration des journaux de transactions
