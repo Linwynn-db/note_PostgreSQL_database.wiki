@@ -160,5 +160,32 @@ Un phénomène équivalent peut se produire à nouveau au niveau matériel (hors
 
 ### Configuration des traces 
 
+PostgreSQL dispose de plusieurs moyens pour enregistrer les traces : 
+soit il les envoie sur la sortie des erreurs (`stderr`, `csvlog` et `jsonlog`), soit il les envoie à `syslog`, (`eventlog` Windows). Dans le cas où les traces sont envoyées sur la sortie des erreurs, il peut récupérer les messages via un démon appelé `logger process` qui va enregistrer les messages dans des fichiers. Ce démon s’active en configurant le paramètre `logging_collector` mis en "on".  
 
+Debian utilise `stderr` sans necesité de changer la configuration, c’est le système qui dépose les traces dans `/var/log/postgresql/postgresql-VERSION-nominstance.log`  
 
+format de log recommander par pgBadger :  
+`log_line_prefix = '%t [%p]: [%l-1] db=%d,user=%u,app=%a,client=%h '`  
+`lc_messages = C`  (permet de setup les logs toujours en anglais)
+
+### Configuration des tache de fond :  
+laisser :  
+`autovacuum = on`  
+`track_counts = on` 
+
+En dehors du `logger process`, PostgreSQL dispose d’autres tâches de fond.  
+
+Les processus autovacuum jouent un rôle important pour disposer de bonnes performances : ils empêchent une fragmentation excessive des tables et index, et mettent à jour les statistiques sur les données (statistiques servant à l’optimiseur de requêtes).  
+
+La récupération des statistiques sur l’activité permet le bon fonctionnement de l’autovacuum et donne de nombreuses informations importantes à l’administrateur de bases de données.  
+
+Ces deux tâches de fond devraient toujours être activés. 
+
+### configuration automatique :  
+Pour rappel :  
+– Création automatique de configuration  
+– pgtune et https://pgtune.leopard.in.ua/  
+– http://pgconfigurator.cybertec.at/  
+– Documentation et analyse de configuration  
+– https://postgresqlco.nf  
