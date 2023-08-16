@@ -9,5 +9,6 @@ Dalibo manuel :
 [[DBA1]](https://public.dalibo.com/exports/formation/manuels/formations/dba1/dba1.no-tp.handout.pdf)  
 [[DBA1]](https://public.dalibo.com/exports/formation/manuels/formations/dba1/dba1.no-tp.handout.pdf)  
 [[DBA1]](https://public.dalibo.com/exports/formation/manuels/formations/dba1/dba1.no-tp.handout.pdf)  
+[[Atelier de mise en place, etcd, patroni, HA]] https://public.dalibo.com/exports/conferences/20201117-atelier-patroni-etcd/20201117-atelier-ha-patroni-etcd.pdf
 
 Pour le data modeling :  
