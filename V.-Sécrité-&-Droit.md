@@ -144,20 +144,39 @@ syntax :
 ```
 ALTER ROLE rôle SET paramètre TO valeur;
 ```
-### Droit par défaut :
-Un utilisateur standard peut :  
-1. accéder à toutes les bases de données (CONNECT)
-2. CREATE :  
-2.1 créer des objet dans le schéma public de toute les base de données (version < 15)
-3. SELECT voir les données de ses tables
-4. INSERT, UPDATE, DELETE, TRUNCATE
-5. TEMP : créer des objets temporaires
-7. CREATE, USAGE ON LANGUAGE :  créer des fonctions
-8. EXECUTE : exécuter des fonctions définies par d'autres dans le schéma public  
 
-Les droit ce trouve dans ``pg_hba.conf``  
+La configuration spécifique de chaque rôle surcharge toute configuration reçue sur la ligne de commande du processus postgres père ou du fichier de configuration postgresql.conf, mais aussi la configuration spécifique de la base de données où le rôle est connecté.  
 
-1. Supprimer le droit de connection CONNECT au base de données au utilisateur :  
-``REVOKE CONNECT ON DATABASE nom_base FROM nom_utilisateur ;``  
+L’ajout d’une configuration avec ALTER ROLE sauvegarde le paramétrage mais ne l’applique pas immédiatement. Il n’est appliqué que pour les prochaines connexions. 
+```
+ALTER ROLE u2 SET work_mem TO '20MB';
+ALTER ROLE
+postgres=> SHOW work_mem;
+work_mem
+----------
+4MB
+postgres=> \c - u2
+You are now connected to database "postgres" as user "u2".
+postgres=> SHOW work_mem;
+work_mem
+----------
+20MB
+```
+Cette configuration est présente même après un redémarrage du serveur. 
 
-2.1 
+Elle n’est pas enregistrée dans le fichier de configuration postgresql.conf mais dans un catalogue système appelé `pg_db_role_setting`  
+
+Il est aussi possible de configurer un paramétrage spécifique pour un utilisateur et une base donnés :  
+```
+postgres=# ALTER ROLE u2 IN DATABASE b1 SET work_mem to '10MB';
+```
+
+Après sa création, il est toujours possible d’ajouter et de supprimer un rôle dans un autre rôle. 
+Pour cela, il est possible d’utiliser les ordres GRANT et REVOKE : 
+```
+GRANT role_groupe TO role_utilisateur;
+```
+il est aussi possible de passer par la commande ALTER GROUP de cette façon :
+```
+ALTER GROUP role_groupe ADD USER role_utilisateur;
+```
