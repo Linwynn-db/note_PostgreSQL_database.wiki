@@ -97,6 +97,55 @@ Voici un exemple :
 GRANT SELECT ON ALL TABLES IN SCHEMA s1 to u21;
 ```
 
+> Notez aussi que, lors de la création d’une base, PostgreSQL ajoute automatiquement un schéma nommé public. Avant la version 15, tous les droits sont donnés sur ce schéma à un pseudo‑rôle, lui aussi appelé public, et dont tous les rôles existants et à venir sont membres d’office. À partir de la version 15, le schéma public appartient au propriétaire de la base et aucun droit par défaut n’est donné aux autres utilisateurs.
+
+avant la version 15, il faut donc penser à enlever les droits à public.  
+
+il est possible d’ajouter des droits pour des objets qui n’ont pas encore été créés. En fait, la commande `ALTER DEFAULT PRIVILEGES` permet de donner des droits par défaut à certains rôles.  
+De cette façon, sur un schéma qui a tendance à changer fréquemment, il n’est plus nécessaire de se préoccuper des droits sur les objets.
+```
+ALTER DEFAULT PRIVILEGES IN SCHEMA public GRANT SELECT ON TABLES TO public ;
+ALTER DEFAULT PRIVILEGES IN SCHEMA public GRANT INSERT ON TABLES TO utilisateur ;
+```
+
+rappel : ` WITH GRANT OPTION`pour donner le droit de donner des droit.
 ### Crée les droits
 ### les afficher
-### droits sur les métadonnées
+– Colonne *acl sur les tables systèmes  
+– datacl pour pg_database  
+– relacl pour pg_class  
+– Codage role1=xxxx/role2 (format aclitem)  
+– role1 : rôle concerné par les droits  
+– xxxx : droits parmi xxxx  
+– role2 : rôle qui a donné les droits  
+– Sous psql :  
+– \dp et \z  
+– df, \dconfig+ etc.  
+Les colonnes *acl des catalogues systèmes indiquent les droits sur un objet. le contenu est de type : -rwadx
+liste : 
+```
+– r pour la lecture (SELECT) ;
+– w pour les modifications (UPDATE) ;
+– a pour les insertions (INSERT) ;
+– d pour les suppressions (DELETE) ;
+– D pour la troncation (TRUNCATE) ;
+– x pour l’ajout de clés étrangères ;
+– t pour l’ajout de triggers ;
+– X pour l’exécution de routines ;
+– U pour l’utilisation (d’un schéma par exemple) ;
+– C pour la création d’objets permanents (tables ou vues par exemple) ;
+– c pour la connexion (spécifique aux bases de données) ;
+– T pour la création d’objets temporaires (tables ou index temporaires) ;
+– s pour la modification d’un paramètre superutilisateur avec SET ;
+– A pour la modification d’un paramètre avec ALTER SYSTEM.
+```
+
+### droits sur les métadonnées  
+– Seul le propriétaire peut changer la structure d’un objet  
+– le renommer  
+– le changer de schéma ou de tablespace  
+– lui ajouter/retirer des colonnes  
+– Un seul propriétaire  
+– peut être un utilisateur ou un groupe  
+– REASSIGN OWNER / DROP OWNED  
+
