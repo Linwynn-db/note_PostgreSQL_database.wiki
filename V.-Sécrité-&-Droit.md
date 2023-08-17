@@ -184,22 +184,39 @@ ALTER GROUP role_groupe ADD USER role_utilisateur;
 ## Mot de passe sur les rôle :  
 
 Il est recommander d'utiliser une methode d'authentification avec saisie du mot de passe,
-**création non sécurisé** :  
-```
-ALTER ROLE u1 PASSWORD 'supersecret';
-```
-Le mot de passe est chiffré en interne, et visible dans les sauvegardes avec `pg_dumpall -g`, ou dans la vue système `pg_authid`
+>**création non sécurisé** :  
+>```
+>ALTER ROLE u1 PASSWORD 'supersecret';
+>```
+>Le mot de passe est chiffré en interne, et visible dans les sauvegardes avec `pg_dumpall -g`, ou dans la vue système `pg_authid`
 
-**Important**  
-Le mot de passe peut apparaître en clair dans les traces, Notamment si `log_min_duration_statement` vaut 0.
-```
-$ grep PASSWORD $PGDATA/log/traces.log
-psql - LOG: duration: 1.865 ms statement: ALTER ROLE u1 PASSWORD
-'supersecret';
-```
-La vue système pg_stat_activity ou l’extension pg_stat_statements, voire d’autres outils, sont susceptibles d’afficher la commande et donc le mot de passe en clair.  
+>**Important**  
+>Le mot de passe peut apparaître en clair dans les traces, Notamment si `log_min_duration_statement` vaut 0.
+>```
+>$ grep PASSWORD $PGDATA/log/traces.log
+>psql - LOG: duration: 1.865 ms statement: ALTER ROLE u1 PASSWORD
+>'supersecret';
+>```
+>La vue système pg_stat_activity ou l’extension pg_stat_statements, voire d’autres outils, sont susceptibles d’afficher la commande et donc le mot de passe en clair.  
 
-Donc, il faut renseigner le mots de passe chifrés. Pour cela il faut utiliser psql `\password`  
+> elever les trace : 
+```
+$ psql postgres
+psql (13.0)
+Type "help" for help.
+postgres=# SET log_min_duration_statement TO -1;
+SET
+postgres=# SET log_statement TO none;
+SET
+postgres=# ALTER ROLE u1 PASSWORD 'supersecret';
+ALTER ROLE
+postgres=# \q
+$ grep PASSWORD $PGDATA/log/postgresql-2012-01-10_093849.log
+[rien]
+```
+
+Donc, il faut renseigner le mots de passe chifrés. Pour cela il faut utiliser psql `\password user1`  
+
 dans les traces : 
 ```
 ALTER USER u1 PASSWORD 'md5fb75f17111cea61e62b54ab950dd1268' ;
@@ -207,4 +224,14 @@ ALTER USER u1 PASSWORD 'md5fb75f17111cea61e62b54ab950dd1268' ;
 on peut crée le rôle depuis avec `createuser` :  
 ```
 createuser --login --echo --pwprompt u1
+```  
+
+>De base le chffirement est "md5" < postegreSQL 11
+Inconvénient du chiffrement MD5 est qu’il utilise le nom de l’utilisateur. En cas de changement du nom de l’utilisateur, il faudra de nouveau configurer le mot de passe pour que son stockage chiffré soit correct. Plus grave : la version chiffrée d’un même mot de passe est identique sur deux instances différentes pour un même nom d’utilisateur, ce qui ouvre la possibilité d’attaques par rainbow tables.  
+De manière plus générale, l’algorithme MD5 est considéré comme trop faible de nos jours.  
+
+Il faut donc mettre en place cram-sha-256, pas activé par defaut.  
+Avec scram-sha-256, l’utilisateur peut être renommé sans ré‑entrer le mot de passe. Surtout, le même mot de passe entré plusieurs fois pour un même utilisateur, même sur la même instance, donnera des versions chiffrées à chaque fois différentes, mais interchangeables.  
+```
+SET password_encryption TO "scram-sha-256";
 ```
