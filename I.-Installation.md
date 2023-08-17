@@ -21,15 +21,7 @@ récupération de la clé publique :
 | sudo apt-key add -``
 ``apt update ``
 ***
-### Instance : 
-– pg_lsclusters liste les instances ;
-– pg_createcluster <version majeure> <nom instance> crée une instance ;
-– pg_dropcluster <version majeure> <nom instance> détruit une instance ;
-– les paramètres par défaut des instances peuvent être centralisés dans /etc/postgresql-
-common/createcluster.conf ;
-– la gestion des instances est réalisée avec pg_ctlcluster :
-pg_ctlcluster <version majeure> <nominstance> start|stop|reload|status|promote
-***
+
 ### psql Syntax
 > \h _Aide_  
 \\? _Afficher toute les commande_  
