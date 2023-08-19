@@ -68,3 +68,92 @@ DROP SEQUENCE [ IF EXISTS ] nom [, ...] [ CASCADE | RESTRICT ]
 ```
 
 ### Séquences, utilisations 
+
+La fonction nextval() permet d'obtenir le numéro de séquence suivant. Son comportement n'est pas transactionnel. Une fois qu'un numéro est consommé, il n'est pas possible de revenir dessus, malgré un ROLLBACK de la transaction. La séquence est le seul objet à avoir un comportement de ce type.  
+
+La fonction currval() permet d'obtenir le numéro de séquence courant, mais son usage nécessite d'avoir utilisé nextval() dans la session.  
+
+Il est possible d'interroger une séquence avec une requête SELECT. Cela permet d'obtenir des informations sur la séquence, dont la dernière valeur utilisée dans la colonne last_value. Cet usage n'est pas recommandé en production et doit plutôt être utilisé à tire informatif.  
+
+Exemples :  
+Utilisation d'une séquence simple : 
+``` 
+CREATE SEQUENCE testseq
+INCREMENT BY 1 MINVALUE 10 MAXVALUE 20 START WITH 15 CACHE 1;
+
+SELECT currval('testseq');
+ERROR: currval of sequence "testseq" is not yet defined in this session
+
+SELECT * FROM testseq ;
+- [ RECORD 1 ]-+--------
+sequence_name | testseq
+last_value | 15
+start_value | 15
+increment_by | 1
+max_value | 20
+min_value | 10
+cache_value | 5
+log_cnt | 0
+is_cycled | f
+is_called | f
+
+SELECT nextval('testseq');
+nextval
+---------
+15
+(1 row)
+
+SELECT currval('testseq');
+currval
+---------
+15
+
+SELECT nextval('testseq');
+nextval
+---------
+16
+(1 row)
+
+ALTER SEQUENCE testseq RESTART WITH 5;
+ERROR: RESTART value (5) cannot be less than MINVALUE(10)
+
+DROP SEQUENCE testseq;
+```
+
+Utilisation d'une séquence simple avec cache :  
+```
+CREATE SEQUENCE testseq INCREMENT BY 1 CACHE 10;
+
+SELECT nextval('testseq');
+nextval
+---------
+1
+```
+
+Déconnexion et reconnexion de l'utilisateur : 
+```
+SELECT nextval('testseq');
+nextval
+---------
+11
+```
+Suppression en cascade d'une séquence :  
+```
+CREATE TABLE t2 (id serial);
+\d t2
+Table "s2.t2"
+Column | Type | Modifiers
+--------+---------+-------------------------------------------------
+id | integer | not null default nextval('t2_id_seq'::regclass)
+DROP SEQUENCE t2_id_seq;
+ERROR: cannot drop sequence t2_id_seq because other objects depend on it
+DETAIL: default for table t2 column id depends on sequence t2_id_seq
+HINT: Use DROP ... CASCADE to drop the dependent objects too.
+DROP SEQUENCE t2_id_seq CASCADE;
+NOTICE: drop cascades to default for table t2 column id
+\d t2
+Table "s2.t2"
+Column | Type | Modifiers
+--------+---------+-----------
+id | integer | not null
+```
