@@ -56,3 +56,48 @@ L’option CASCADE permet de supprimer le schéma et ses objets dépendants :
 DROP SCHEMA reference CASCADE;
 NOTICE: drop cascades to table reference.communes
 ```
+
+### Accès aux objets :  
+
+Le paramètre search_path permet de définir un chemin de recherche pour pouvoir retrouver les tables dont le nom n'est pas qualifié par le nom de son schéma. PostgreSQL procèdera de la même façon que le système avec la variable $PATH : il recherche la table dans le premier schéma listé. S'il trouve une table portant ce nom dans le schéma, il préfixe le nom de table avec celui du schéma.   
+
+S'il ne trouve pas de table de ce nom dans le schéma, il effectue la même opération sur le prochain schéma de la liste du search_path.  
+
+S'il n'a trouvé aucune table de ce nom dans les schémas listés par search_path, postgreSQL lève une erreur.  
+
+Comme pratiquement tous les paramètres, le search_path peut être positionné à différents endroits.  
+Par défaut, il est assigné à $user, public, c'est-à-dire que le premier schéma de recherche portera le nom de l'utilisateur courant, et le second schéma de recherche est public.  
+
+On peut vérifié avec la commande `SHOW search_path`;
+```
+HOW search_path;
+search_path
+----------------
+"$user",public
+(1 row)
+```
+
+Pour obtenir une configuration particulière, la variable search_path peut être positionnée dans le ficher postgresql.conf :  
+```
+search_path = '"$user", public'
+```
+
+Il peut être configurer également au niveau d'un utilisateur. Chaque fois que l'utilisateur se connectera, il prendra le search_path de sa configuration spécifique : 
+```
+ALTER ROLE nom_role SET search_path = "$user", public;
+```
+
+Cela peut se faire aussi au niveau de la base de données. Chaque fois qu'un utilisateur se connectera à la base, il prendra le search_path de cette base, sauf si l’utilisateur a déjà une configuration spécifique :  
+```
+ALTER DATABASE nom_base SET search_path = "$user", public;
+```
+
+On peut également faire la combinaison des deux, d'un utilisateur particulier sur une base particulière :  
+``` 
+ALTER ROLE nom_role IN DATABASE nom_base SET search_path = "$user", public;
+```
+
+Pour finir la variable search_path peut être modifiée dynamiquement dans la session avec la commande SET :  
+```
+SET search_path = "$user", public;
+```
